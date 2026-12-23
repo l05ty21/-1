@@ -12,13 +12,7 @@ class LLMError(Exception):
 
 
 def resolve_model(model: str, thinking: bool) -> str:
-    """将前端逻辑模型映射为实际模型名。
-
-    - 开启深度思考：强制使用推理模型（默认 deepseek-reasoner）
-    - 关闭深度思考：flash → deepseek-chat；pro → deepseek-reasoner
-    """
-    if thinking:
-        return settings.llm_model_thinking
+    """模型选择独立于思考开关，Flash 和 Pro 都支持思考模式。"""
     return settings.llm_model_pro if model == "pro" else settings.llm_model_flash
 
 
@@ -231,6 +225,7 @@ async def stream_llm(
         "model": actual_model,
         "messages": messages,
         "stream": True,
+        "thinking": {"type": "enabled" if thinking else "disabled"},
     }
 
     try:

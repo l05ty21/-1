@@ -47,6 +47,9 @@ def _persist_assistant(
     if not content and not reasoning:
         return None
     with SessionLocal() as db:
+        session = db.get(ChatSession, session_id)
+        if session is None:
+            return None  # 流式输出过程中会话可能已被用户删除。
         msg = Message(
             session_id=session_id,
             role="assistant",
@@ -58,7 +61,6 @@ def _persist_assistant(
             search_enabled=search,
         )
         db.add(msg)
-        session = db.get(ChatSession, session_id)
         if session is not None:
             session.updated_at = now()
             session.model = model
