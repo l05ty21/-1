@@ -84,7 +84,7 @@ export default function AuthPage({ onAuth }) {
 
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
           <label className="auth-field">
-            <span>用户名</span>
+            <span>户名</span>
             <div className="auth-input-wrap">
               <User size={17} />
               <input
