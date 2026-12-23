@@ -9,7 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from . import models  # noqa: F401  (注册 ORM 模型，确保 create_all 建表)
 from .config import settings
 from .database import Base, engine, ensure_database
-from .routers import auth
+from .routers import auth, sessions
 
 
 @asynccontextmanager
@@ -57,3 +57,4 @@ async def health():
 
 
 app.include_router(auth.router)
+app.include_router(sessions.router)
