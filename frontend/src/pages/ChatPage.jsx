@@ -3,7 +3,8 @@ import { Globe, Lightbulb, MessageSquareText, Sparkles, X } from 'lucide-react'
 import Sidebar from '../components/Sidebar.jsx'
 import MessageList from '../components/MessageList.jsx'
 import Composer from '../components/Composer.jsx'
-import { apiRequest, streamChat } from '../api'
+import ApiKeyModal from '../components/ApiKeyModal.jsx'
+import { apiRequest, streamChat, updateStoredUser } from '../api'
 
 const SUGGESTIONS = [
   {
@@ -36,7 +37,7 @@ const SUGGESTIONS = [
   },
 ]
 
-export default function ChatPage({ user, onLogout }) {
+export default function ChatPage({ user, onLogout, onUserChange }) {
   const [sessions, setSessions] = useState([])
   const [activeId, setActiveId] = useState(null)
   const [messages, setMessages] = useState([])
@@ -46,6 +47,8 @@ export default function ChatPage({ user, onLogout }) {
   const [search, setSearch] = useState(false)
   const [isStreaming, setIsStreaming] = useState(false)
   const [notice, setNotice] = useState('')
+  const [balance, setBalance] = useState(null)
+  const [apiKeyOpen, setApiKeyOpen] = useState(false)
 
   const abortRef = useRef(null)
   const streamTokenRef = useRef(0)
@@ -69,6 +72,27 @@ export default function ChatPage({ user, onLogout }) {
   useEffect(() => {
     loadSessions()
   }, [loadSessions])
+
+  const loadBalance = useCallback(async () => {
+    try {
+      const data = await apiRequest('/api/user/balance')
+      setBalance(data)
+    } catch {
+      setBalance(null)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadBalance()
+  }, [loadBalance])
+
+  const handleApiKeySaved = (data) => {
+    const updated = { ...user, has_api_key: data.has_api_key }
+    updateStoredUser(updated)
+    onUserChange?.(updated)
+    loadBalance()
+    setNotice(data.has_api_key ? 'API Key 已保存，后续对话将使用新的 Key' : 'API Key 已清除，已回到演示模式')
+  }
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' })
@@ -347,8 +371,14 @@ export default function ChatPage({ user, onLogout }) {
         onRename={handleRename}
         onDelete={handleDelete}
         onLogout={onLogout}
-        balanceText="余额: CNY --"
-        onChangeApiKey={() => {}}
+        balanceText={
+          balance
+            ? balance.demo
+              ? '余额: 演示模式'
+              : `余额: ${balance.balance}`
+            : '余额: 获取中…'
+        }
+        onChangeApiKey={() => setApiKeyOpen(true)}
       />
 
       <main className="chat-main">
@@ -408,6 +438,14 @@ export default function ChatPage({ user, onLogout }) {
           </div>
         )}
       </main>
+
+      {apiKeyOpen && (
+        <ApiKeyModal
+          user={user}
+          onClose={() => setApiKeyOpen(false)}
+          onSaved={handleApiKeySaved}
+        />
+      )}
     </div>
   )
 }
