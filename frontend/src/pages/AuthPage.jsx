@@ -91,7 +91,7 @@ export default function AuthPage({ onAuth }) {
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="请输入用户名（3-32 位）"
+                placeholder="输入用户名（3-32 位）"
                 autoComplete="username"
                 maxLength={32}
               />
