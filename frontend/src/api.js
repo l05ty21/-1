@@ -80,3 +80,90 @@ export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
   }
   return data
 }
+
+/**
+ * SSE 流式对话：使用 fetch + ReadableStream 解析 text/event-stream。
+ * 自动处理跨 chunk 拆包、CRLF 换行与多行 data。
+ */
+export async function streamChat(payload, { onEvent, signal } = {}) {
+  let response
+  try {
+    response = await fetch('/api/chat/stream', {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+      signal,
+    })
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err
+    throw new Error('网络异常，无法连接后端服务')
+  }
+
+  if (response.status === 401) {
+    clearAuth()
+    window.dispatchEvent(new Event('auth:expired'))
+    throw new Error('登录状态已失效，请重新登录')
+  }
+
+  if (!response.ok) {
+    let detail = `请求失败（${response.status}）`
+    try {
+      const data = await response.json()
+      if (typeof data?.detail === 'string') detail = data.detail
+      else if (Array.isArray(data?.detail)) detail = data.detail.map((d) => d.msg).join('；')
+    } catch {
+      /* ignore */
+    }
+    throw new Error(detail)
+  }
+
+  if (!response.body) throw new Error('当前浏览器不支持流式响应')
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder('utf-8')
+  let buffer = ''
+
+  const emitFrame = (frame) => {
+    if (!frame.trim()) return
+    let event = 'message'
+    const dataLines = []
+    for (const line of frame.split(/\r?\n/)) {
+      if (line.startsWith('event:')) event = line.slice(6).trim()
+      else if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart())
+    }
+    if (!dataLines.length) return
+    const raw = dataLines.join('\n')
+    let data
+    try {
+      data = JSON.parse(raw)
+    } catch {
+      data = raw
+    }
+    onEvent?.(event, data)
+  }
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let match = buffer.match(/\r?\n\r?\n/)
+      while (match) {
+        const idx = match.index
+        const sepLen = match[0].length
+        emitFrame(buffer.slice(0, idx))
+        buffer = buffer.slice(idx + sepLen)
+        match = buffer.match(/\r?\n\r?\n/)
+      }
+    }
+    buffer += decoder.decode()
+    if (buffer.trim()) emitFrame(buffer)
+  } finally {
+    try {
+      reader.releaseLock()
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
