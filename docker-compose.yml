@@ -46,13 +46,18 @@ services:
       CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
-      LLM_MODEL_FLASH: ${LLM_MODEL_FLASH:-deepseek-chat}
-      LLM_MODEL_PRO: ${LLM_MODEL_PRO:-deepseek-reasoner}
-      LLM_MODEL_THINKING: ${LLM_MODEL_THINKING:-deepseek-reasoner}
+      LLM_MODEL_FLASH: ${LLM_MODEL_FLASH:-deepseek-flash}
+      LLM_MODEL_PRO: ${LLM_MODEL_PRO:-deepseek-v4-pro}
       TAVILY_API_KEY: ${TAVILY_API_KEY:-}
       TZ: Asia/Shanghai
     ports:
-      - "8000:8000"
+      - "${BACKEND_PORT:-8001}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
     networks:
       - deepseek-net
 
@@ -63,7 +68,8 @@ services:
     container_name: deepseek-frontend
     restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
       - "3000:80"
     networks:

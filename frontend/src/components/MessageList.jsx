@@ -51,8 +51,10 @@ function ThinkingPanel({ content, streaming, seconds }) {
 function SearchPanel({ searching, results }) {
   const [open, setOpen] = useState(true)
   const list = results || []
+  const demoLinks = list.length > 0 && list.every((item) => item.source === 'demo')
   let title = '联网搜索已完成'
   if (searching) title = '正在联网搜索…'
+  else if (demoLinks) title = '搜索暂不可用，提供搜索入口（未检索到网页）'
   else if (list.length) title = `已搜索到 ${list.length} 篇相关资料`
   else title = '联网搜索已完成（未找到相关资料）'
 

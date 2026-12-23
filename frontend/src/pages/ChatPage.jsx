@@ -110,6 +110,7 @@ export default function ChatPage({ user, onLogout, onUserChange }) {
     }
     streamTokenRef.current += 1
     setActiveId(null)
+    activeIdRef.current = null
     setMessages([])
     setNotice('')
     setInput('')
@@ -157,6 +158,9 @@ export default function ChatPage({ user, onLogout, onUserChange }) {
       await apiRequest(`/api/sessions/${id}`, { method: 'DELETE' })
       setSessions((list) => list.filter((s) => s.id !== id))
       if (activeIdRef.current === id) {
+        abortRef.current?.abort()
+        setIsStreaming(false)
+        loadingRef.current = false
         streamTokenRef.current += 1
         setActiveId(null)
         activeIdRef.current = null

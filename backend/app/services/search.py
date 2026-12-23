@@ -1,5 +1,6 @@
 import re
 from typing import Optional
+from urllib.parse import urlencode
 
 import httpx
 from bs4 import BeautifulSoup
@@ -18,19 +19,19 @@ def _demo_results(query: str) -> list[dict]:
     return [
         {
             "title": f"「{q}」相关搜索结果 - 百度搜索",
-            "url": f"https://www.baidu.com/s?wd={httpx.QueryParams({'wd': q})['wd']}",
+            "url": f"https://www.baidu.com/s?{urlencode({'wd': q})}",
             "snippet": f"在百度搜索「{q}」查看更多网页、资讯与问答内容。",
             "source": "demo",
         },
         {
             "title": f"「{q}」 - 必应搜索",
-            "url": f"https://www.bing.com/search?q={httpx.QueryParams({'q': q})['q']}",
+            "url": f"https://www.bing.com/search?{urlencode({'q': q})}",
             "snippet": f"使用必应检索「{q}」的最新网页信息与相关资料。",
             "source": "demo",
         },
         {
             "title": f"「{q}」 - 知乎搜索",
-            "url": f"https://www.zhihu.com/search?type=content&q={httpx.QueryParams({'q': q})['q']}",
+            "url": f"https://www.zhihu.com/search?{urlencode({'type': 'content', 'q': q})}",
             "snippet": f"在知乎查看关于「{q}」的讨论与经验分享。",
             "source": "demo",
         },

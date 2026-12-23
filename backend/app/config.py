@@ -1,4 +1,10 @@
 import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# 本地开发时自动加载 backend/.env（不会覆盖已存在的环境变量，Docker 由 compose 注入）
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 
 def _split_origins(value: str) -> list[str]:
@@ -31,9 +37,8 @@ class Settings:
         # 大模型
         self.llm_api_key = os.getenv("LLM_API_KEY") or os.getenv("DEEPSEEK_API_KEY", "")
         self.llm_base_url = os.getenv("LLM_BASE_URL", "https://api.deepseek.com").rstrip("/")
-        self.llm_model_flash = os.getenv("LLM_MODEL_FLASH", "deepseek-chat")
-        self.llm_model_pro = os.getenv("LLM_MODEL_PRO", "deepseek-reasoner")
-        self.llm_model_thinking = os.getenv("LLM_MODEL_THINKING", "deepseek-reasoner")
+        self.llm_model_flash = os.getenv("LLM_MODEL_FLASH", "deepseek-flash")
+        self.llm_model_pro = os.getenv("LLM_MODEL_PRO", "deepseek-v4-pro")
 
         # 联网搜索
         self.tavily_api_key = os.getenv("TAVILY_API_KEY", "")
