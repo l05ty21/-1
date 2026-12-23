@@ -84,14 +84,14 @@ export default function AuthPage({ onAuth }) {
 
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
           <label className="auth-field">
-            <span>用户名</span>
+            <span>户名</span>
             <div className="auth-input-wrap">
               <User size={17} />
               <input
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="输入用户名（3-32 位）"
+                placeholder="qi输入用户名（3-32 位）"
                 autoComplete="username"
                 maxLength={32}
               />
