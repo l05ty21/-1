@@ -1,59 +1,19 @@
 # Gitflow 规范与执行记录
 
-## 1. 分支约定
+## 远程仓库
 
-| 分支 | 用途 | 规则 |
-| --- | --- | --- |
-| `main` | 稳定发布分支 | **禁止直接修改、提交、推送、删除**；只接受 PR 合并提交（`Merge pull request #N from dev`） |
-| `dev` | 集成分支 | 所有 feature 分支基于 dev 创建；feature 完成后 `--no-ff` 合并回 dev；验证通过后推送远程并发起 PR 合并 main |
-| `feature/<name>` | 单个任务开发分支 | 一个 task 一个分支；完成后合并 dev 并删除本地分支（远程保留记录） |
+- GitHub：<https://github.com/l05ty21/-1>，Git 远程名 `origin`。
+- 原本机裸仓库保留为 `offline`，不是线上 PR 的替代品。
+- 空仓库首次推送 main 的初始文档提交后，即配置 GitHub main 分支保护：要求 PR、禁止强推、禁止删除、对管理员同样生效。
 
-## 2. 标准流程（每个任务）
+## 开发流程
 
-```bash
-# 1) 基于最新 dev 新建 feature 分支
-git switch dev && git pull origin dev
-git switch -c feature/auth
+所有功能开发均从 dev 创建 feature 分支，在 feature 分支提交并验证，以 `git merge --no-ff feature/<task>` 合并回 dev。main 不接受直接开发提交。
 
-# 2) 开发并提交（Conventional Commits）
-git add <files>
-git commit -m "feat(auth): 实现注册登录接口与页面"
+已有任务分支：project-scaffold、auth、session-management、chat-stream、thinking-search-model、testing-docs。feature/testing-docs 接续 Claude 中断前的工作；本次修正与验证均在该分支完成。
 
-# 3) 自测通过后合并回 dev
-git switch dev
-git merge --no-ff feature/auth -m "merge: feature/auth 合并到 dev"
-git push origin dev
-git push origin feature/auth            # 保留远程分支记录
-git branch -d feature/auth
+集成完成后推送 dev 与任务分支，通过 GitHub 创建 dev → main 的 PR，并使用 merge commit 合并。真实 PR 记录可在仓库 Pull requests 页面查验。
 
-# 4) 功能全部完成后（dev → main）提交 PR 并合并
-bash scripts/pr_merge.sh dev 1 "DeepSeek 聊天页面 v1.0 发布"
-```
+## 离线脚本
 
-## 3. 远程仓库保护（`pre-receive` 钩子）
-
-远程裸仓库位于 `../deepseek-chat-remote.git`，已配置 `hooks/pre-receive`：
-
-- 任何对 `refs/heads/main` 的**删除**（new SHA 为 0）直接拒绝；
-- 任何对 `refs/heads/main` 的**直接提交推送**（非合并提交或提交信息不是 `Merge pull request #N ...`）直接拒绝；
-- 仅放行初始创建 main 与 PR 合并提交（分支首父为当前 main，合并提交信息匹配 `Merge pull request #<数字>`）；
-- 对已有分支的非快进（force）推送进行拒绝，保证 dev 历史线性可追溯。
-
-> 说明：真实平台（GitHub/Gitee）中的等价配置为：Settings → Branches → 保护 `main`，勾选 “Require a pull request before merging”“Do not allow force pushes”“Restrict deletions”。本地裸仓库钩子实现了完全相同的约束，便于离线考试环境演示 PR 流程。
-
-## 4. PR 合并脚本说明
-
-`scripts/pr_merge.sh <head_branch> <pr_number> <title>` 模拟平台「Create Pull Request → Merge」：
-
-1. 从远程克隆到临时目录；
-2. 基于 `origin/main` 创建合并，执行 `git merge --no-ff origin/<head_branch>`，合并信息为 `Merge pull request #<pr_number> from <head_branch>`；
-3. 推送至远程 `main`（通过钩子的 PR 校验）；
-4. 本地项目 `git fetch origin main:main` 同步 main。
-
-## 5. 实际分支与 PR 记录
-
-见文末由发布流程追加的记录，以及 `git log --graph --all` 输出。
-
-| PR | 来源分支 | 目标 | 说明 |
-| --- | --- | --- | --- |
-| #1 | dev | main | 第一周周考项目首次发布 |
+`scripts/hooks/pre-receive` 与 `scripts/pr_merge.sh` 仅用于本机裸仓库的离线流程示例；前者校验提交格式，不能替代 GitHub 平台权限控制；后者不能创建真实 GitHub PR。线上发布不运行该模拟脚本。

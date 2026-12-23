@@ -1,0 +1,83 @@
+name: deepseek-chat
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: deepseek-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root123456
+      MYSQL_DATABASE: deepseek_chat
+      MYSQL_USER: deepseek
+      MYSQL_PASSWORD: deepseek123
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=mysql_native_password
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    networks:
+      - deepseek-net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: deepseek-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: deepseek
+      DB_PASSWORD: deepseek123
+      DB_NAME: deepseek_chat
+      JWT_SECRET: ${JWT_SECRET:-deepseek-chat-docker-secret-2026}
+      JWT_EXPIRE_HOURS: "168"
+      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
+      LLM_MODEL_FLASH: ${LLM_MODEL_FLASH:-deepseek-flash}
+      LLM_MODEL_PRO: ${LLM_MODEL_PRO:-deepseek-v4-pro}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      TZ: Asia/Shanghai
+    ports:
+      - "${BACKEND_PORT:-8001}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+    networks:
+      - deepseek-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: deepseek-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:80"
+    networks:
+      - deepseek-net
+
+volumes:
+  mysql_data:
+
+networks:
+  deepseek-net:
+    driver: bridge
