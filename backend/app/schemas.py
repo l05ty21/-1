@@ -86,3 +86,4 @@ class ChatRequest(BaseModel):
     model: Literal["flash", "pro"] = "flash"
     thinking: bool = False
     search: bool = False
+    regenerate: bool = False
