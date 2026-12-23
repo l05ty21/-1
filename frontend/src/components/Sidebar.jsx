@@ -89,6 +89,7 @@ export default function Sidebar({
                     ref={inputRef}
                     value={draft}
                     maxLength={100}
+                    onFocus={(e) => e.target.select()}
                     onChange={(e) => setDraft(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') commitRename(session)

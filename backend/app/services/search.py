@@ -61,6 +61,78 @@ async def _tavily_search(query: str) -> list[dict]:
     return results
 
 
+async def _baidu_search(query: str) -> list[dict]:
+    headers = {
+        "User-Agent": USER_AGENT,
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.6",
+        "Accept": "text/html,application/xhtml+xml",
+    }
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(connect=6, read=10, write=6, pool=6),
+        follow_redirects=True,
+        headers=headers,
+    ) as client:
+        resp = await client.get("https://www.baidu.com/s", params={"wd": query})
+        if resp.status_code != 200:
+            return []
+        soup = BeautifulSoup(resp.text, "html.parser")
+
+    results: list[dict] = []
+    seen: set[str] = set()
+    for div in soup.select("div.result, div.c-container"):
+        link = div.select_one("h3.t a") or div.select_one("h3 a")
+        if not link:
+            continue
+        url = link.get("href", "").strip()
+        title = link.get_text(" ", strip=True)
+        if not url.startswith("http") or not title or title in seen:
+            continue
+        seen.add(title)
+        snippet_el = div.select_one(".c-abstract") or div.select_one("[class*='content-right']")
+        snippet = snippet_el.get_text(" ", strip=True) if snippet_el else ""
+        if not snippet:
+            snippet = div.get_text(" ", strip=True).replace(title, "")
+        snippet = re.sub(r"\s+", " ", snippet)[:240]
+        results.append({"title": title, "url": url, "snippet": snippet, "source": "baidu"})
+        if len(results) >= 5:
+            break
+    return results
+
+
+async def _so360_search(query: str) -> list[dict]:
+    headers = {
+        "User-Agent": USER_AGENT,
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.6",
+        "Accept": "text/html,application/xhtml+xml",
+    }
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(connect=6, read=10, write=6, pool=6),
+        follow_redirects=True,
+        headers=headers,
+    ) as client:
+        resp = await client.get("https://www.so.com/s", params={"q": query})
+        if resp.status_code != 200:
+            return []
+        soup = BeautifulSoup(resp.text, "html.parser")
+
+    results: list[dict] = []
+    for li in soup.select("li.res-list"):
+        link = li.select_one("h3 a")
+        if not link:
+            continue
+        url = link.get("href", "").strip()
+        title = link.get_text(" ", strip=True)
+        if not url.startswith("http") or not title:
+            continue
+        snippet_el = li.select_one(".res-desc, .g-desc, p")
+        snippet = snippet_el.get_text(" ", strip=True) if snippet_el else ""
+        snippet = re.sub(r"\s+", " ", snippet)[:240]
+        results.append({"title": title, "url": url, "snippet": snippet, "source": "so360"})
+        if len(results) >= 5:
+            break
+    return results
+
+
 async def _bing_search(query: str) -> list[dict]:
     headers = {
         "User-Agent": USER_AGENT,
@@ -98,8 +170,20 @@ async def _bing_search(query: str) -> list[dict]:
     return results
 
 
+async def _scrape_search(query: str) -> list[dict]:
+    """依次尝试百度、360、必应抓取，任一返回即止。"""
+    for crawler in (_baidu_search, _so360_search, _bing_search):
+        try:
+            results = await crawler(query)
+            if results:
+                return results
+        except Exception:  # noqa: BLE001
+            continue
+    return []
+
+
 async def web_search(query: str, demo: bool = False) -> list[dict]:
-    """联网搜索：Tavily API（若配置）→ Bing 抓取 → 演示结果 / 空列表。"""
+    """联网搜索：Tavily API（若配置）→ 百度/360/必应抓取 → 演示结果 / 空列表。"""
     query = query.strip()
     if not query:
         return []
@@ -112,21 +196,7 @@ async def web_search(query: str, demo: bool = False) -> list[dict]:
         except Exception:  # noqa: BLE001
             pass
 
-    if not demo:
-        try:
-            results = await _bing_search(query)
-            if results:
-                return results
-        except Exception:  # noqa: BLE001
-            pass
-        return []
-
-    try:
-        results = await _bing_search(query)
-        if results:
-            for item in results:
-                item["source"] = "bing"
-            return results
-    except Exception:  # noqa: BLE001
-        pass
-    return _demo_results(query)
+    results = await _scrape_search(query)
+    if results:
+        return results
+    return _demo_results(query) if demo else []
