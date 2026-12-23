@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from . import models  # noqa: F401  (注册 ORM 模型，确保 create_all 建表)
 from .config import settings
 from .database import Base, engine, ensure_database
+from .routers import auth
 
 
 @asynccontextmanager
@@ -53,3 +54,6 @@ async def health():
         "version": "1.0.0",
         "time": time.strftime("%Y-%m-%d %H:%M:%S"),
     }
+
+
+app.include_router(auth.router)

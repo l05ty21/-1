@@ -1,19 +1,25 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import AuthPage from './pages/AuthPage.jsx'
+import ChatPage from './pages/ChatPage.jsx'
+import { clearAuth, getStoredUser, getToken } from './api'
 
 export default function App() {
-  const [health, setHealth] = useState('检测中…')
+  const [user, setUser] = useState(() => (getToken() ? getStoredUser() : null))
 
-  useEffect(() => {
-    fetch('/api/health')
-      .then((r) => r.json())
-      .then((d) => setHealth(d.status === 'ok' ? '后端连接正常' : '后端异常'))
-      .catch(() => setHealth('后端未连接'))
+  const handleLogout = useCallback(() => {
+    clearAuth()
+    setUser(null)
   }, [])
 
-  return (
-    <div className="scaffold">
-      <h1>DeepSeek 聊天页面</h1>
-      <p>{health}</p>
-    </div>
-  )
+  useEffect(() => {
+    const onExpired = () => setUser(null)
+    window.addEventListener('auth:expired', onExpired)
+    return () => window.removeEventListener('auth:expired', onExpired)
+  }, [])
+
+  if (!user) {
+    return <AuthPage onAuth={(u) => setUser(u)} />
+  }
+
+  return <ChatPage user={user} onLogout={handleLogout} onUserChange={setUser} />
 }
